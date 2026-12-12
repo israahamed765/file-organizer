@@ -8,7 +8,7 @@ A Windows app that sorts personal files into folders and only suggests what to d
 ![Next.js](https://img.shields.io/badge/Next.js-15-000000)
 ![Platform](https://img.shields.io/badge/File%20actions-Windows-0078D6)
 
-[Repository](https://github.com/israahamed765/file-organizer) · [Live demo](LIVE_DEMO_URL)
+[Repository](https://github.com/israahamed765/file-organizer) · [Live demo](https://file-organizer-smoky.vercel.app)
 
 ## Table of Contents
 
