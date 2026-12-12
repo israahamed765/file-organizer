@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { AlertTriangle, FileText, Folder, HardDrive, Loader2 } from "lucide-react";
 import { useTranslation } from "@/context/LanguageContext";
+import { PICKED_STORAGE_KEY } from "@/lib/files/browserScan";
 import { formatBytes } from "@/lib/utils";
 import type { FileCategory } from "@/lib/system/organize";
 import type { StorageReport } from "@/lib/files/storage";
@@ -47,14 +48,27 @@ export function StorageBoard() {
   const { t } = useTranslation();
   const [report, setReport] = useState<StorageReport | null>(null);
   const [error, setError] = useState("");
+  const [hosted, setHosted] = useState(false);
 
   useEffect(() => {
     let cancel = false;
-    fetch("/api/files/storage")
+    fetch("/api/runtime")
       .then((res) => res.json())
-      .then((data) => {
-        if (!data.success) throw new Error(data.error || "Storage failed");
-        if (!cancel) setReport(data.report as StorageReport);
+      .then((mode) => {
+        if (cancel) return;
+        if (mode.hosted) {
+          setHosted(true);
+          const saved = sessionStorage.getItem(PICKED_STORAGE_KEY);
+          if (!saved) return;
+          setReport(JSON.parse(saved) as StorageReport);
+          return;
+        }
+        return fetch("/api/files/storage")
+          .then((res) => res.json())
+          .then((data) => {
+            if (!data.success) throw new Error(data.error || "Storage failed");
+            if (!cancel) setReport(data.report as StorageReport);
+          });
       })
       .catch((e) => {
         if (!cancel) setError(e instanceof Error ? e.message : "Storage failed");
@@ -106,19 +120,20 @@ export function StorageBoard() {
           <Stat label={t("storage.seen")} value={report ? String(report.seen) : "—"} unit={t("storage.seenUnit")} />
           <Stat
             label={t("storage.used")}
-            value={report?.diskKnown ? formatSize(report.used) : "—"}
-            unit={report?.diskKnown ? `${t("storage.of")} ${formatSize(report.total)}` : ""}
+            value={report ? formatSize(report.diskKnown ? report.used : report.used) : "—"}
+            unit={report?.diskKnown ? `${t("storage.of")} ${formatSize(report.total)}` : report ? t("hosted.folderOnly") : ""}
             percent={report?.diskKnown ? percent : undefined}
           />
         </div>
       </div>
 
-      {!report && !error && (
+      {!report && !error && !hosted && (
         <p className="mt-8 flex items-center gap-2 text-sm text-slate-500">
           <Loader2 className="h-4 w-4 animate-spin" />
           {t("storage.loading")}
         </p>
       )}
+      {!report && hosted && <p className="mt-6 rounded-xl bg-slate-50 px-4 py-3 text-sm leading-6 text-slate-600">{t("hosted.storageEmpty")}</p>}
       {error && <p className="mt-6 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}
 
       {report && (
@@ -142,7 +157,7 @@ export function StorageBoard() {
                   <span
                     key={item.id}
                     className={COLORS[item.id]}
-                    style={{ width: `${Math.max(2, (item.bytes / categoryTotal) * 100)}%` }}
+                    style={{ width: `${categoryTotal ? Math.max(2, (item.bytes / categoryTotal) * 100) : 0}%` }}
                   />
                 ))}
               </div>
@@ -153,7 +168,7 @@ export function StorageBoard() {
                   </span>
                 ))}
               </div>
-              <p className="mt-3 text-xs leading-5 text-slate-400">{t("storage.distributionNote")}</p>
+              <p className="mt-3 text-xs leading-5 text-slate-400">{hosted ? t("hosted.storageNote") : t("storage.distributionNote")}</p>
               {report.partial && <p className="mt-1 text-xs text-amber-700">{t("storage.partial")}</p>}
               <div className="mt-4 flex flex-wrap gap-2">
                 <Link href="/#organize" className="rounded-lg bg-teal-600 px-4 py-2 text-sm font-medium text-white hover:bg-teal-700">

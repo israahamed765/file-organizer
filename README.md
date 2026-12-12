@@ -46,7 +46,7 @@ A Windows app that sorts personal files into folders and only suggests what to d
 
 The screenshot above is the home screen while a scan is running.
 
-**Try it:** Run it locally with the steps below. The hosted page shows the same screens, and file buttons there explain that they only work on your Windows PC.
+**Try it:** Open the live demo and press Scan. The browser asks for one folder on that device, then shows a real preview of those files. In Chrome or Edge, confirming a sort or a delete moves the files inside that folder. On the Windows app, Scan reads the selected personal folders directly.
 
 ## Tech Stack
 
@@ -60,7 +60,7 @@ The screenshot above is the home screen while a scan is running.
 
 ## Architecture
 
-The browser talks to route handlers. Those handlers resolve Desktop, Downloads, Documents, Pictures, Videos, and Music, then refuse anything outside them. Sort, delete, and restore all go through the same path check. A hosted server is not your PC, so those handlers stop immediately when the process is not Windows.
+On Windows, the browser talks to route handlers. Those handlers resolve Desktop, Downloads, Documents, Pictures, Videos, and Music, then refuse anything outside them. Sort, delete, and restore all go through the same path check. On the hosted site those handlers stay closed, and the browser reads only a folder the visitor chooses.
 
 ```
 Browser
@@ -134,7 +134,7 @@ The storage walk says "at least" when it stops early. It does not claim those si
 - **Why a confirm step instead of auto-clean:** A wrong delete is worse than a slow one. Sort and delete both wait for an explicit yes, and delete lands in the app bin first.
 - **Why personal folders only:** Scanning Windows, Program Files, or AppData can break the system or look like malware. Those trees stay out.
 - **Why the chat is not a language model:** A model can sound sure and still be guessing. Replies are built from the scan and from Windows Security status, and the chat cannot delete files.
-- **Trade-off:** The hosted demo cannot organize a visitor's computer. File routes refuse to run unless the server process is Windows, so the cloud copy cannot walk the host machine's disk and pretend it is yours.
+- **Trade-off:** A website cannot open Desktop or Downloads by itself. The hosted page asks the visitor to choose a folder, then reads only that folder. Chrome and Edge can move files inside it after confirmation. The Windows app still scans the selected personal folders without that extra step.
 
 ## Challenges and Lessons Learned
 
@@ -142,8 +142,8 @@ The storage walk says "at least" when it stops early. It does not claim those si
   **Solution:** The folder lookup returns UTF-8 as Base64 before Node reads it.
 - **Challenge:** Hashing every file, and measuring every `node_modules` tree, made a scan too slow to use.
   **Solution:** SHA-256 runs only for same-size files under 80 MB, with a cap of 40 hashes. Dev folders are measured from the outside with a file cap, and the screen says when the number is a minimum.
-- **Challenge:** The same product was asked to run on Vercel, which cannot see the user's PC.
-  **Solution:** The interface still deploys. File, recycle, and Windows Security routes return a clear error off Windows instead of scanning the server.
+- **Challenge:** The same product was asked to run on Vercel, which cannot see the visitor's PC.
+  **Solution:** The hosted page asks for one folder and scans it in the browser. Chrome and Edge can move files inside that folder after confirmation. The server still refuses to walk its own disk.
 
 ## Roadmap
 

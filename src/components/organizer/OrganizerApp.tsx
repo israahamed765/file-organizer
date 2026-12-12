@@ -5,6 +5,7 @@ import { Check, Download, FileText, FolderInput, Image as ImageIcon, LayoutGrid,
 import { ComputerChat } from "@/components/organizer/ComputerChat";
 import { Button } from "@/components/ui/button";
 import { useTranslation } from "@/context/LanguageContext";
+import { binPicked, browserCanWrite, isPickerCancel, organizePicked, pickAndScan, purgePicked, restorePicked } from "@/lib/files/browserScan";
 import { cn, formatBytes } from "@/lib/utils";
 import type { Advice, FileSuggestion, OrganizePreview, ProtectReport, RecycleEntry, ScanResult } from "@/types/organizer";
 
@@ -37,6 +38,8 @@ export function OrganizerApp() {
   const [protecting, setProtecting] = useState(false);
   const [report, setReport] = useState<ProtectReport | null>(null);
   const [defender, setDefender] = useState<{ realtime: boolean | null; quickScanAge: number | null } | null>(null);
+  const [place, setPlace] = useState<"unknown" | "hosted" | "windows">("unknown");
+  const hosted = place === "hosted";
 
   const loadRecycle = useCallback(async () => {
     const res = await fetch("/api/files/recycle");
@@ -45,6 +48,21 @@ export function OrganizerApp() {
   }, []);
 
   useEffect(() => {
+    let cancel = false;
+    fetch("/api/runtime")
+      .then((res) => res.json())
+      .then((data) => {
+        if (cancel) return;
+        setPlace(data.hosted ? "hosted" : "windows");
+      })
+      .catch(() => undefined);
+    return () => {
+      cancel = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (place !== "windows") return;
     loadRecycle().catch(() => setRecycle([]));
     fetch("/api/files/protect")
       .then((res) => res.json())
@@ -52,7 +70,7 @@ export function OrganizerApp() {
         if (data.success) setDefender({ realtime: data.realtime ?? null, quickScanAge: data.quickScanAge ?? null });
       })
       .catch(() => setDefender(null));
-  }, [loadRecycle]);
+  }, [place, loadRecycle]);
 
   const visible = useMemo(() => {
     if (!scan) return [];
@@ -84,6 +102,12 @@ export function OrganizerApp() {
   async function runQuick() {
     setBusy(true);
     setError("");
+    if (hosted) {
+      setNotice(t("hosted.quick"));
+      setConfirm(null);
+      setBusy(false);
+      return;
+    }
     try {
       const res = await fetch("/api/files/quick-scan", {
         method: "POST",
@@ -104,6 +128,23 @@ export function OrganizerApp() {
   async function runProtect() {
     setProtecting(true);
     setError("");
+    if (hosted) {
+      const suspicious = scan?.inventory?.doubleExtensions ?? [];
+      setReport({
+        defenderAvailable: false,
+        realtime: null,
+        antivirus: null,
+        quickScanAge: null,
+        threats: null,
+        suspicious: suspicious.map((item) => ({ name: item.name, root: item.root, ageDays: item.ageDays })),
+        scannedFiles: scan?.scannedFiles ?? 0,
+        startup: null,
+        tempBytes: null,
+      });
+      setNotice(t("hosted.protect"));
+      setProtecting(false);
+      return;
+    }
     try {
       const res = await fetch("/api/files/protect", { method: "POST" });
       const data = await res.json();
@@ -122,6 +163,15 @@ export function OrganizerApp() {
     setNotice("");
     setConfirm(null);
     try {
+      if (hosted) {
+        const picked = await pickAndScan();
+        setScan(picked.scan);
+        setRecycle(picked.recycle);
+        setSelected(picked.scan.suggestions.filter((item) => item.advice === "delete").map((item) => item.virtualPath));
+        setFilter("all");
+        setNotice(t("hosted.picked", { name: picked.folder, count: picked.scan.scannedFiles }));
+        return;
+      }
       const res = await fetch("/api/files/scan", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -134,7 +184,7 @@ export function OrganizerApp() {
       setSelected(result.suggestions.filter((item) => item.advice === "delete").map((item) => item.virtualPath));
       setFilter("all");
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Scan failed");
+      if (!isPickerCancel(e)) setError(e instanceof Error ? e.message : "Scan failed");
     } finally {
       setScanning(false);
     }
@@ -144,6 +194,19 @@ export function OrganizerApp() {
     setBusy(true);
     setError("");
     try {
+      if (hosted) {
+        if (!browserCanWrite()) {
+          setNotice(t("hosted.readOnly"));
+          setConfirm(null);
+          return;
+        }
+        const result = await organizePicked();
+        setNotice(`${t("hosted.moved", { count: result.moved })}${result.failed ? ` · ${t("organize.failed", { count: result.failed })}` : ""}`);
+        setConfirm(null);
+        setScan(null);
+        setSelected([]);
+        return;
+      }
       const res = await fetch("/api/files/organize", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -166,6 +229,24 @@ export function OrganizerApp() {
     setBusy(true);
     setError("");
     try {
+      if (hosted) {
+        if (!browserCanWrite()) {
+          setNotice(t("hosted.readOnly"));
+          setConfirm(null);
+          return;
+        }
+        const result = await binPicked(selected);
+        setRecycle(result.items);
+        setNotice(`${t("hosted.binned", { count: result.moved })}${result.failed ? ` · ${t("suggest.failed", { count: result.failed })}` : ""}`);
+        setConfirm(null);
+        setScan((current) =>
+          current
+            ? { ...current, suggestions: current.suggestions.filter((item) => !selected.includes(item.virtualPath)) }
+            : current
+        );
+        setSelected([]);
+        return;
+      }
       const res = await fetch("/api/files/delete", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -194,6 +275,16 @@ export function OrganizerApp() {
     setBusy(true);
     setError("");
     try {
+      if (hosted) {
+        if (!browserCanWrite()) {
+          setError(t("hosted.readOnly"));
+          return;
+        }
+        const items = action === "restore" ? await restorePicked(id) : await purgePicked(id);
+        setRecycle(items);
+        setPurgeId(null);
+        return;
+      }
       const res = await fetch("/api/files/recycle", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -252,9 +343,9 @@ export function OrganizerApp() {
             );
           })}
         </div>
-        <p className="mx-auto mt-3 max-w-2xl text-xs leading-6 text-slate-500">{t("home.note")}</p>
+        <p className="mx-auto mt-3 max-w-2xl text-xs leading-6 text-slate-500">{hosted ? t("hosted.note") : t("home.note")}</p>
         <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
-          <Button className="bg-teal-600 text-white shadow-none hover:bg-teal-700" onClick={runScan} disabled={scanning || protecting || targets.length === 0}>
+          <Button className="bg-teal-600 text-white shadow-none hover:bg-teal-700" onClick={runScan} disabled={scanning || protecting || targets.length === 0 || place === "unknown"}>
             {scanning ? <Loader2 className="h-4 w-4 animate-spin" /> : <ScanSearch className="h-4 w-4" />}
             {scanning ? t("home.scanning") : t("home.scan")}
           </Button>
