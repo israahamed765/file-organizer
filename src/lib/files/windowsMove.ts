@@ -102,7 +102,7 @@ Read-Host "Press Enter to close"
 
 export function downloadWindowsMove(moves: Move[]): { count: number; command: string } {
   const safe = moves.filter(safeMove);
-  const fileName = `move-files-${Date.now()}.ps1`;
+  const fileName = `move-files-${Date.now()}.txt`;
   const blob = new Blob(["\uFEFF" + scriptFor(safe)], { type: "text/plain;charset=utf-8" });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
@@ -110,7 +110,7 @@ export function downloadWindowsMove(moves: Move[]): { count: number; command: st
   link.download = fileName;
   link.click();
   URL.revokeObjectURL(url);
-  const command = `powershell -NoProfile -ExecutionPolicy Bypass -File "$env:USERPROFILE\\Downloads\\${fileName}"`;
+  const command = `$src = Join-Path $env:USERPROFILE "Downloads\\${fileName}"; $dst = Join-Path $env:TEMP "move-files.ps1"; Copy-Item -LiteralPath $src -Destination $dst -Force; powershell -NoProfile -ExecutionPolicy Bypass -File $dst`;
   return { count: safe.length, command };
 }
 
