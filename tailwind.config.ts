@@ -60,8 +60,8 @@ const config: Config = {
       },
       keyframes: {
         glow: {
-          "0%": { boxShadow: "0 0 5px rgba(99, 102, 241, 0.2), 0 0 10px rgba(99, 102, 241, 0.1)" },
-          "100%": { boxShadow: "0 0 20px rgba(99, 102, 241, 0.4), 0 0 30px rgba(99, 102, 241, 0.2)" },
+          "0%": { boxShadow: "0 0 5px rgba(34, 211, 238, 0.2), 0 0 10px rgba(16, 185, 129, 0.1)" },
+          "100%": { boxShadow: "0 0 18px rgba(34, 211, 238, 0.35), 0 0 28px rgba(16, 185, 129, 0.2)" },
         },
         flow: {
           "0%": { backgroundPosition: "0% 50%" },

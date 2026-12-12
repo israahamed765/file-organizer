@@ -1,14 +1,14 @@
 import type { Metadata } from "next";
-import { Inter } from "next/font/google";
+import { Inter, Cairo } from "next/font/google";
 import "./globals.css";
-import { DecisionProvider } from "@/context/DecisionContext";
-import { Navbar } from "@/components/layout/Navbar";
+import { Providers } from "@/components/providers/Providers";
 
-const inter = Inter({ subsets: ["latin"] });
+const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
+const cairo = Cairo({ subsets: ["arabic", "latin"], variable: "--font-cairo" });
 
 export const metadata: Metadata = {
-  title: "AI Decision Engine",
-  description: "Intelligent decision engine that knows when to act and when to ask for confirmation",
+  title: "منظم الملفات",
+  description: "ترتيب ملفات الحاسوب مع اقتراحات لحذف الملفات غير الضرورية وغير المستعملة",
 };
 
 export default function RootLayout({
@@ -17,12 +17,9 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className="dark">
-      <body className={inter.className}>
-        <DecisionProvider>
-          <Navbar />
-          <main>{children}</main>
-        </DecisionProvider>
+    <html lang="ar" dir="rtl" suppressHydrationWarning>
+      <body className={`${inter.variable} ${cairo.variable} font-sans antialiased`}>
+        <Providers>{children}</Providers>
       </body>
     </html>
   );

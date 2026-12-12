@@ -29,7 +29,13 @@ yarn-error.log*
 .pnpm-debug.log*
 
 # env files
-.env*.local
+.env
+.env.*
+!.env.example
+
+# local file bin and old screenshots
+/sandbox
+/shots
 
 # typescript
 *.tsbuildinfo
