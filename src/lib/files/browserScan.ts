@@ -1,3 +1,4 @@
+import { rememberHostedMoves } from "@/lib/files/windowsMove";
 import type { FileCategory } from "@/lib/system/organize";
 import type { StorageReport } from "@/lib/files/storage";
 import type { Advice, FileSuggestion, OrganizePreview, OrganizeTargetId, RecycleEntry, ScanResult, SuggestionKind } from "@/types/organizer";
@@ -187,6 +188,10 @@ async function buildScan(files: Picked[], truncated: boolean, recycle: RecycleEn
     .filter((file) => classify(file.name) === "images" || /\.pdf$/i.test(file.name))
     .slice(0, 6)
     .map((file) => ({ name: file.name, folder: FOLDERS[classify(file.name)], category: classify(file.name) }));
+  rememberHostedMoves(
+    folderLabel,
+    loose.map((file) => ({ from: file.name, folder: FOLDERS[classify(file.name)] }))
+  );
   const plan: OrganizePreview = {
     target: rootId,
     moves: loose.length,

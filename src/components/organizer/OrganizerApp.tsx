@@ -6,6 +6,7 @@ import { ComputerChat } from "@/components/organizer/ComputerChat";
 import { Button } from "@/components/ui/button";
 import { useTranslation } from "@/context/LanguageContext";
 import { binPicked, browserCanWrite, isPickerCancel, organizePicked, pickAndScan, purgePicked, restorePicked } from "@/lib/files/browserScan";
+import { downloadLooseMoves, downloadWindowsMove } from "@/lib/files/windowsMove";
 import { cn, formatBytes } from "@/lib/utils";
 import type { Advice, FileSuggestion, OrganizePreview, ProtectReport, RecycleEntry, ScanResult } from "@/types/organizer";
 
@@ -39,6 +40,7 @@ export function OrganizerApp() {
   const [report, setReport] = useState<ProtectReport | null>(null);
   const [defender, setDefender] = useState<{ realtime: boolean | null; quickScanAge: number | null } | null>(null);
   const [place, setPlace] = useState<"unknown" | "hosted" | "windows">("unknown");
+  const [scriptCommand, setScriptCommand] = useState("");
   const hosted = place === "hosted";
 
   const loadRecycle = useCallback(async () => {
@@ -161,6 +163,7 @@ export function OrganizerApp() {
     setScanning(true);
     setError("");
     setNotice("");
+    setScriptCommand("");
     setConfirm(null);
     try {
       if (hosted) {
@@ -196,7 +199,9 @@ export function OrganizerApp() {
     try {
       if (hosted) {
         if (!browserCanWrite()) {
-          setNotice(t("hosted.readOnly"));
+          const result = downloadLooseMoves();
+          setScriptCommand(result.count ? result.command : "");
+          setNotice(result.count ? t("hosted.script", { count: result.count }) : t("hosted.nothing"));
           setConfirm(null);
           return;
         }
@@ -231,7 +236,14 @@ export function OrganizerApp() {
     try {
       if (hosted) {
         if (!browserCanWrite()) {
-          setNotice(t("hosted.readOnly"));
+          const result = downloadWindowsMove(
+            selected.map((path) => ({
+              from: path.includes("/") ? path.slice(path.indexOf("/") + 1) : path,
+              folder: "سلة_التطبيق",
+            }))
+          );
+          setScriptCommand(result.count ? result.command : "");
+          setNotice(result.count ? t("hosted.script", { count: result.count }) : t("hosted.nothing"));
           setConfirm(null);
           return;
         }
@@ -375,7 +387,25 @@ export function OrganizerApp() {
       </section>
 
       {error && <p className="mt-4 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}
-      {notice && <p className="mt-4 rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{notice}</p>}
+      {notice && (
+        <div className="mt-4 rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+          <p>{notice}</p>
+          {scriptCommand && (
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <code dir="ltr" className="max-w-full overflow-x-auto rounded bg-white px-2 py-1 text-xs text-slate-700">
+                {scriptCommand}
+              </code>
+              <button
+                type="button"
+                className="rounded-lg bg-white px-3 py-1 text-xs font-medium text-slate-700 ring-1 ring-emerald-200"
+                onClick={() => navigator.clipboard.writeText(scriptCommand)}
+              >
+                {t("hosted.copy")}
+              </button>
+            </div>
+          )}
+        </div>
+      )}
 
       <div className="mt-4 grid items-start gap-4 lg:grid-cols-2">
       <section id="organize" className="glass-card p-5">

@@ -46,7 +46,7 @@ A Windows app that sorts personal files into folders and only suggests what to d
 
 The screenshot above is the home screen while a scan is running.
 
-**Try it:** Open the live demo and press Scan, then choose a folder in the file window. Chrome blocks editing Desktop, Downloads, and Documents from a website because those folders contain system files, so the live page shows the scan and suggestions. On the Windows app, Scan reads the selected personal folders and can move files after confirmation.
+**Try it:** Open the live demo, press Scan, and choose a folder. After you confirm a sort or a delete, the page downloads `move-files.ps1`. Run that file in PowerShell on the same Windows PC and it moves those files. Chrome blocks a website from editing Desktop directly, so the move happens when that command runs. The local Windows app moves files itself after confirmation, without the extra command.
 
 ## Tech Stack
 
