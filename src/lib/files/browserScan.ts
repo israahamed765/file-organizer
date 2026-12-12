@@ -296,41 +296,6 @@ function sumMatch(files: Picked[], test: (file: Picked) => boolean): { count: nu
   return { count: matched.length, bytes: matched.reduce((sum, file) => sum + file.size, 0) };
 }
 
-async function* readEntries(dir: FileSystemDirectoryHandle): AsyncGenerator<[string, FileSystemHandle]> {
-  const readable = dir as FileSystemDirectoryHandle & {
-    entries?: () => AsyncIterable<[string, FileSystemHandle]>;
-    values?: () => AsyncIterable<FileSystemHandle>;
-  };
-  if (readable.entries) {
-    yield* readable.entries();
-    return;
-  }
-  if (readable.values) {
-    for await (const handle of readable.values()) yield [handle.name, handle];
-  }
-}
-
-async function walkHandle(dir: FileSystemDirectoryHandle, prefix: string, depth: number, state: { n: number; truncated: boolean }, out: Picked[]) {
-  if (depth > 2) return;
-  for await (const [name, handle] of readEntries(dir)) {
-    if (state.n >= FILE_CAP) {
-      state.truncated = true;
-      return;
-    }
-    if (name.startsWith(".") || SKIP.has(name.toLowerCase()) || ORGANIZER.has(name)) continue;
-    if (name === BIN && handle.kind === "directory") continue;
-    if (handle.kind === "directory") {
-      if (depth < 2) await walkHandle(handle as FileSystemDirectoryHandle, prefix ? `${prefix}/${name}` : name, depth + 1, state, out);
-      continue;
-    }
-    const file = await (handle as FileSystemFileHandle).getFile();
-    const relative = prefix ? `${prefix}/${name}` : name;
-    refs.set(relative, { parent: dir, name });
-    out.push({ name, relative, size: file.size, modified: file.lastModified, loose: depth === 1, file });
-    state.n += 1;
-  }
-}
-
 async function readRecycle(): Promise<RecycleEntry[]> {
   if (!rootHandle) return [];
   try {
@@ -370,6 +335,7 @@ function fromInput(files: File[]): { picked: Picked[]; truncated: boolean; label
     const relativeParts = parts[0] === label ? parts.slice(1) : parts;
     if (relativeParts.length === 0 || relativeParts.length > 2) continue;
     if (relativeParts.some((part) => part.startsWith(".") || SKIP.has(part.toLowerCase()) || ORGANIZER.has(part) || part === BIN)) continue;
+    if (["desktop.ini", "thumbs.db", "ehthumbs.db"].includes(file.name.toLowerCase())) continue;
     picked.push({
       name: file.name,
       relative: relativeParts.join("/"),
@@ -399,44 +365,15 @@ function pickWithInput(): Promise<File[]> {
   });
 }
 
-async function openDirectory(): Promise<FileSystemDirectoryHandle | null> {
-  const picker = (window as Window & { showDirectoryPicker?: (options?: { mode?: "read" | "readwrite" }) => Promise<FileSystemDirectoryHandle> }).showDirectoryPicker;
-  if (!picker) {
-    rootHandle = null;
-    canWrite = false;
-    return null;
-  }
-  try {
-    rootHandle = await picker({ mode: "readwrite" });
-    canWrite = true;
-  } catch (error) {
-    if (isPickerCancel(error)) throw error;
-    rootHandle = await picker({ mode: "read" });
-    canWrite = false;
-  }
-  return rootHandle;
-}
-
 export async function pickAndScan(): Promise<{ scan: ScanResult; storage: StorageReport; recycle: RecycleEntry[]; folder: string }> {
   refs.clear();
   rootHandle = null;
   canWrite = false;
-  const opened = await openDirectory();
-  let picked: Picked[] = [];
-  let truncated = false;
-  if (opened) {
-    folderLabel = opened.name;
-    rootId = guessRoot(folderLabel);
-    const state = { n: 0, truncated: false };
-    await walkHandle(opened, "", 1, state, picked);
-    truncated = state.truncated;
-  } else {
-    const chosen = fromInput(await pickWithInput());
-    picked = chosen.picked;
-    truncated = chosen.truncated;
-    folderLabel = chosen.label;
-    rootId = guessRoot(folderLabel);
-  }
+  const chosen = fromInput(await pickWithInput());
+  const picked = chosen.picked;
+  const truncated = chosen.truncated;
+  folderLabel = chosen.label;
+  rootId = guessRoot(folderLabel);
   const recycle = await readRecycle();
   const built = await buildScan(picked, truncated, recycle);
   sessionStorage.setItem(PICKED_STORAGE_KEY, JSON.stringify(built.storage));

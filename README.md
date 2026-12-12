@@ -46,7 +46,7 @@ A Windows app that sorts personal files into folders and only suggests what to d
 
 The screenshot above is the home screen while a scan is running.
 
-**Try it:** Open the live demo and press Scan. The browser asks for one folder on that device, then shows a real preview of those files. In Chrome or Edge, confirming a sort or a delete moves the files inside that folder. On the Windows app, Scan reads the selected personal folders directly.
+**Try it:** Open the live demo and press Scan, then choose a folder in the file window. Chrome blocks editing Desktop, Downloads, and Documents from a website because those folders contain system files, so the live page shows the scan and suggestions. On the Windows app, Scan reads the selected personal folders and can move files after confirmation.
 
 ## Tech Stack
 
@@ -134,7 +134,7 @@ The storage walk says "at least" when it stops early. It does not claim those si
 - **Why a confirm step instead of auto-clean:** A wrong delete is worse than a slow one. Sort and delete both wait for an explicit yes, and delete lands in the app bin first.
 - **Why personal folders only:** Scanning Windows, Program Files, or AppData can break the system or look like malware. Those trees stay out.
 - **Why the chat is not a language model:** A model can sound sure and still be guessing. Replies are built from the scan and from Windows Security status, and the chat cannot delete files.
-- **Trade-off:** A website cannot open Desktop or Downloads by itself. The hosted page asks the visitor to choose a folder, then reads only that folder. Chrome and Edge can move files inside it after confirmation. The Windows app still scans the selected personal folders without that extra step.
+- **Trade-off:** A website cannot open Desktop or Downloads by itself. The hosted page asks the visitor to choose a folder, then reads only that folder. Chrome blocks editing Desktop, Downloads, and Documents because they contain system files, so those moves stay on the Windows app.
 
 ## Challenges and Lessons Learned
 
@@ -143,7 +143,7 @@ The storage walk says "at least" when it stops early. It does not claim those si
 - **Challenge:** Hashing every file, and measuring every `node_modules` tree, made a scan too slow to use.
   **Solution:** SHA-256 runs only for same-size files under 80 MB, with a cap of 40 hashes. Dev folders are measured from the outside with a file cap, and the screen says when the number is a minimum.
 - **Challenge:** The same product was asked to run on Vercel, which cannot see the visitor's PC.
-  **Solution:** The hosted page asks for one folder and scans it in the browser. Chrome and Edge can move files inside that folder after confirmation. The server still refuses to walk its own disk.
+  **Solution:** The hosted page asks for one folder in the normal file window and scans it in the browser. Chrome still refuses to edit Desktop, Downloads, and Documents, so the page shows the scan instead of that block. The server still refuses to walk its own disk.
 
 ## Roadmap
 

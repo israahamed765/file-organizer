@@ -176,9 +176,9 @@ export const en = {
     justNow: "Just now",
   },
   hosted: {
-    note: "On this link, press Scan and choose a folder on this device. The browser opens your files only after you allow it.",
-    picked: "Checked “{name}” on this device: {count} files.",
-    readOnly: "This browser could read the folder. Moving and deleting from the link work in Chrome or Edge. Elsewhere you get the preview only.",
+    note: "Press Scan and choose the folder in the file window. Chrome blocks a site from editing Desktop, Downloads, and Documents because they contain system files. The scan and suggestions appear here. Moving those files is done by the Windows app.",
+    picked: "Checked “{name}” on this device: {count} files. Chrome does not let a site move files in Desktop, Downloads, or Documents.",
+    readOnly: "Chrome refused to edit this folder because it contains system files. The suggestions stay on screen. Moving the files is done when you run the app on Windows.",
     quick: "The Windows quick scan runs from the app on a Windows PC. Here the scan is the folder you chose.",
     protect: "Windows Security status is read by the app on Windows. Here you only see odd-looking files inside the folder you chose.",
     storageEmpty: "No folder has been chosen yet. Go back to Organize files, press Scan, and choose a folder on this device.",
