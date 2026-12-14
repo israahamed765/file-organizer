@@ -15,6 +15,7 @@ export const ar = {
     recycle: "السلة",
     storage: "المساحة",
     files: "تنظيم ملفات",
+    download: "حمّل التطبيق",
   },
   home: {
     title: "ترتيب ملفات الحاسوب",

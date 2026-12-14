@@ -15,6 +15,7 @@ export const en = {
     recycle: "Recycle bin",
     storage: "Storage",
     files: "Organize files",
+    download: "Download app",
   },
   home: {
     title: "Organize your computer files",
